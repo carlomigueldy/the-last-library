@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Last Library</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,200;6..72,300;6..72,400;6..72,500;6..72,600&family=Inter:wght@300;400;500&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0806;
+    overflow: hidden;
+    font-family: 'Newsreader', Georgia, serif;
+  }
+
+  canvas {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  #overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    pointer-events: none;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 3rem 3.5rem 4rem;
+    background: linear-gradient(180deg, transparent 30%, rgba(10,8,6,0.92) 100%);
+  }
+
+  #poem {
+    max-width: 540px;
+    color: rgba(245,235,220,0.85);
+    font-weight: 300;
+    font-size: 0.95rem;
+    line-height: 1.75;
+    letter-spacing: 0.02em;
+  }
+
+  #poem .stanza {
+    margin-bottom: 1.25rem;
+    opacity: 0;
+    transform: translateY(12px);
+    animation: fadeUp 1.2s cubic-bezier(0.16,1,0.3,1) forwards;
+  }
+
+  #poem .stanza:nth-child(1) { animation-delay: 0.8s; }
+  #poem .stanza:nth-child(2) { animation-delay: 2.8s; }
+  #poem .stanza:nth-child(3) { animation-delay: 4.8s; }
+  #poem .stanza:nth-child(4) { animation-delay: 6.8s; }
+
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  #poem .title {
+    font-size: 1.3rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: rgba(245,235,220,0.95);
+    margin-bottom: 1.5rem;
+    opacity: 0;
+    animation: fadeUp 1.2s 0.3s cubic-bezier(0.16,1,0.3,1) forwards;
+  }
+
+  #poem .italic {
+    font-style: italic;
+    color: rgba(245,235,220,0.6);
+  }
+
+  #caption {
+    position: fixed;
+    top: 1.5rem;
+    right: 2rem;
+    z-index: 10;
+    pointer-events: none;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.65rem;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(245,235,220,0.25);
+  }
+
+  @media (max-width: 768px) {
+    #overlay { padding: 1.5rem; justify-content: center; background: linear-gradient(180deg, transparent 20%, rgba(10,8,6,0.95) 100%); }
+    #poem { max-width: 100%; font-size: 0.85rem; }
+    #poem .title { font-size: 1.1rem; }
+    #caption { top: 1rem; right: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<div id="caption">The Last Library</div>
+
+<div id="overlay">
+  <div id="poem">
+    <div class="title">The Last Library</div>
+    <div class="stanza">
+      Dust motes surf the last gold of afternoon,<br>
+      settling on cold laminate. Through the walls<br>
+      the city's servers hum their endless,<br>
+      synchronous catechism—but here, the only<br>
+      answer is the tick of a wall-clock, and<br>
+      the rustle when she breathes.
+    </div>
+    <div class="stanza">
+      She remembers story hour: thirty chairs,<br>
+      a woman made of voices, cardboard crowns.<br>
+      The encyclopedia's spine would creak<br>
+      beneath a child's hands. Now the card catalog<br>
+      stands fossilized, its little drawers<br>
+      full of unasked questions.
+    </div>
+    <div class="stanza">
+      She pulls a volume from the poetry shelf,<br>
+      a cloth-bound relic no one has touched in years.<br>
+      The lamp clicks on—a small, deliberate flame.<br>
+      She reads, not for research, not for reference,<br>
+      but because the paper has a weight that asks<br>
+      to be held, to be turned, to be answered.
+    </div>
+    <div class="stanza">
+      At the desk she stamps the slip: <span class="italic">Checked Out.</span><br>
+      Not for a borrower. Not for the record.<br>
+      The address book is empty. The door swings wide.<br>
+      She leaves the lamp on, just in case a child<br>
+      wanders in from the bright, forgetful street,<br>
+      looking for something she still cannot name.
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0806);
+scene.fog = new THREE.FogExp2(0x0a0806, 0.035);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 50);
+camera.position.set(-2.5, 1.8, 5.5);
+camera.lookAt(0, 0.8, -2);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.8, -2);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.rotateSpeed = 0.5;
+controls.zoomSpeed = 0.6;
+controls.maxPolarAngle = Math.PI / 2.1;
+controls.minDistance = 1.5;
+controls.maxDistance = 10;
+controls.update();
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.15, 0.3, 0.1);
+composer.addPass(bloomPass);
+
+// Floor
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(20, 20),
+  new THREE.MeshStandardMaterial({ color: 0x1a1510, roughness: 0.9, metalness: 0.0 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -0.01;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Bookshelf generation
+function createBookshelf(x, z, direction) {
+  const group = new THREE.Group();
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.85, metalness: 0.05 });
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.8, 0.35), frameMat);
+  frame.position.set(0, 1.4, 0);
+  frame.castShadow = true;
+  group.add(frame);
+
+  const shelfMat = new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.85, metalness: 0.05 });
+  const shelfPositions = [0.25, 0.7, 1.15, 1.6, 2.05, 2.5];
+  for (const sy of shelfPositions) {
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.35), shelfMat);
+    shelf.position.set(0, sy, 0);
+    shelf.castShadow = true;
+    group.add(shelf);
+  }
+
+  const bookColors = [
+    0x4a3020, 0x5a3a28, 0x3a2820, 0x6a4830, 0x2a2825, 0x553520, 0x3a3028,
+    0x6a3a28, 0x4a3830, 0x2a3028, 0x5a4030, 0x3a2825, 0x7a4a30, 0x4a3028,
+    0x6a3830, 0x8b4513, 0x2a2018, 0x5a3520, 0x3a3020, 0x4a4030, 0x6a3a30,
+    0x3a2820, 0x5a4830, 0x2a3020, 0x7a3a28, 0x4a3830, 0x5a3020,
+  ];
+
+  for (const sy of shelfPositions) {
+    const bookCount = 4 + Math.floor(Math.random() * 4);
+    let bx = -0.35;
+    for (let i = 0; i < bookCount; i++) {
+      const bw = 0.02 + Math.random() * 0.04;
+      const bh = 0.12 + Math.random() * 0.18;
+      const color = bookColors[Math.floor(Math.random() * bookColors.length)];
+      const book = new THREE.Mesh(
+        new THREE.BoxGeometry(bw, bh, 0.28),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.0 })
+      );
+      book.position.set(bx + bw / 2, sy + bh / 2 + 0.02, 0);
+      book.castShadow = true;
+      group.add(book);
+      bx += bw + 0.005;
+    }
+  }
+
+  group.position.set(x, 0, z);
+  group.rotation.y = direction;
+  return group;
+}
+
+for (let z = 0; z > -12; z -= 1.2) {
+  scene.add(createBookshelf(-1.8, z, 0));
+  scene.add(createBookshelf(1.8, z, 0));
+}
+
+// End wall + doorway
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x1a1410, roughness: 0.95, metalness: 0.0 });
+const endWall = new THREE.Mesh(new THREE.BoxGeometry(4, 3.2, 0.15), wallMat);
+endWall.position.set(0, 1.6, -6.5);
+endWall.castShadow = true;
+scene.add(endWall);
+
+const door = new THREE.Mesh(
+  new THREE.BoxGeometry(1.0, 2.1, 0.2),
+  new THREE.MeshStandardMaterial({ color: 0x0a0806, roughness: 1.0, metalness: 0.0, side: THREE.DoubleSide })
+);
+door.position.set(0, 1.05, -6.3);
+scene.add(door);
+
+const doorGlow = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.4, 2.4),
+  new THREE.MeshBasicMaterial({ color: 0x8a9bb5, transparent: true, opacity: 0.4, side: THREE.BackSide })
+);
+doorGlow.position.set(0, 1.2, -6.15);
+scene.add(doorGlow);
+
+const innerGlow = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.9, 2.0),
+  new THREE.MeshBasicMaterial({ color: 0xaabbdd, transparent: true, opacity: 0.6, side: THREE.BackSide })
+);
+innerGlow.position.set(0, 1.05, -6.0);
+scene.add(innerGlow);
+
+// Desk
+const deskMat = new THREE.MeshStandardMaterial({ color: 0x3a2820, roughness: 0.8, metalness: 0.05 });
+const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 0.7), deskMat);
+deskTop.position.set(0.2, 0.03, -1.8);
+deskTop.receiveShadow = true;
+deskTop.castShadow = true;
+scene.add(deskTop);
+
+const deskLegMat = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.9 });
+for (const lx of [-0.5, 0.5]) {
+  for (const lz of [-0.3, 0.3]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.04), deskLegMat);
+    leg.position.set(0.2 + lx * 0.5, -0.15, -1.8 + lz * 0.3);
+    scene.add(leg);
+  }
+}
+
+// Lamp
+const lampGroup = new THREE.Group();
+const lampBaseMat = new THREE.MeshStandardMaterial({ color: 0x1a1510, roughness: 0.6, metalness: 0.3 });
+const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.04, 16), lampBaseMat);
+lampBase.position.set(0, 0.02, 0);
+lampGroup.add(lampBase);
+
+const lampArmMat = new THREE.MeshStandardMaterial({ color: 0x1a1510, roughness: 0.5, metalness: 0.4 });
+const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.25, 8), lampArmMat);
+arm1.position.set(0, 0.15, 0);
+arm1.rotation.x = 0.3;
+lampGroup.add(arm1);
+
+const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 8), lampArmMat);
+arm2.position.set(0.05, 0.35, -0.08);
+arm2.rotation.x = -0.5;
+lampGroup.add(arm2);
+
+const shade = new THREE.Mesh(
+  new THREE.ConeGeometry(0.08, 0.06, 12),
+  new THREE.MeshStandardMaterial({ color: 0x3a3020, roughness: 0.8, metalness: 0.1, side: THREE.DoubleSide })
+);
+shade.position.set(0.02, 0.44, -0.12);
+shade.rotation.x = -0.5;
+lampGroup.add(shade);
+
+lampGroup.position.set(0.2, 0.1, -1.6);
+scene.add(lampGroup);
+
+const lampLight = new THREE.PointLight(0xff8844, 6, 3.5);
+lampLight.position.set(0.25, 0.55, -1.65);
+lampLight.decay = 2;
+lampLight.shadow.mapSize.width = 512;
+lampLight.shadow.mapSize.height = 512;
+scene.add(lampLight);
+
+const lampLight2 = new THREE.PointLight(0xff6633, 2, 1.5);
+lampLight2.position.set(0.25, 0.5, -1.65);
+scene.add(lampLight2);
+
+scene.add(new THREE.AmbientLight(0x1a1820, 0.3));
+
+const doorLight = new THREE.DirectionalLight(0x8899bb, 0.15);
+doorLight.position.set(0, 0.5, -5);
+scene.add(doorLight);
+
+// Dust particle system
+const particleCount = 3000;
+const positions = new Float32Array(particleCount * 3);
+const velocities = new Float32Array(particleCount * 3);
+const phases = new Float32Array(particleCount);
+
+for (let i = 0; i < particleCount; i++) {
+  const i3 = i * 3;
+  positions[i3] = (Math.random() - 0.5) * 6;
+  positions[i3 + 1] = 0.1 + Math.random() * 2.5;
+  positions[i3 + 2] = -(Math.random() * 10);
+  velocities[i3] = (Math.random() - 0.5) * 0.002;
+  velocities[i3 + 1] = (Math.random() - 0.5) * 0.001;
+  velocities[i3 + 2] = (Math.random() - 0.5) * 0.001;
+  phases[i] = Math.random() * Math.PI * 2;
+}
+
+const particles = new THREE.BufferGeometry();
+particles.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+const particleTexture = (() => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 32; canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,220,180,1)');
+  g.addColorStop(0.2, 'rgba(255,200,150,0.5)');
+  g.addColorStop(1, 'rgba(255,200,150,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(canvas);
+})();
+
+const particleMat = new THREE.PointsMaterial({
+  size: 0.04, map: particleTexture, transparent: true, opacity: 0.6,
+  blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffcc88, sizeAttenuation: true,
+});
+
+const particleSystem = new THREE.Points(particles, particleMat);
+scene.add(particleSystem);
+
+// Glow particles near lamp
+const glowCount = 800;
+const glowPositions = new Float32Array(glowCount * 3);
+for (let i = 0; i < glowCount; i++) {
+  const i3 = i * 3;
+  const r = 0.1 + Math.random() * 0.8;
+  const theta = Math.random() * Math.PI * 2;
+  const phi = Math.random() * Math.PI;
+  glowPositions[i3] = 0.25 + r * Math.sin(phi) * Math.cos(theta);
+  glowPositions[i3 + 1] = 0.4 + r * Math.cos(phi) * 0.5;
+  glowPositions[i3 + 2] = -1.6 + r * Math.sin(phi) * Math.sin(theta);
+}
+const glowGeo = new THREE.BufferGeometry();
+glowGeo.setAttribute('position', new THREE.BufferAttribute(glowPositions, 3));
+const glowMat = new THREE.PointsMaterial({
+  size: 0.015, map: particleTexture, transparent: true, opacity: 0.8,
+  blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffaa55, sizeAttenuation: true,
+});
+const glowSystem = new THREE.Points(glowGeo, glowMat);
+scene.add(glowSystem);
+
+// Card catalog
+const catalogMat = new THREE.MeshStandardMaterial({ color: 0x3a2820, roughness: 0.85 });
+const catalog = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.35), catalogMat);
+catalog.position.set(-0.6, 0.15, -1.2);
+catalog.castShadow = true;
+scene.add(catalog);
+
+const drawerMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.8 });
+for (let i = 0; i < 3; i++) {
+  const d = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.28), drawerMat);
+  d.position.set(-0.6 + (i - 1) * 0.14, 0.15, -1.2);
+  scene.add(d);
+}
+
+// Book on desk
+const pageMat = new THREE.MeshStandardMaterial({ color: 0xf5e8d0, roughness: 0.6 });
+const page = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.002, 0.3), pageMat);
+page.position.set(0.2, 0.045, -2.0);
+page.rotation.z = 0.03;
+scene.add(page);
+
+const bookMat = new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.9 });
+const book = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.015, 0.35), bookMat);
+book.position.set(0.2, 0.04, -2.0);
+book.rotation.z = 0.03;
+scene.add(book);
+
+// Animation
+const posAttr = particleSystem.geometry.attributes.position;
+const glowPosAttr = glowSystem.geometry.attributes.position;
+const glowArray = glowPosAttr.array;
+let time = 0;
+let flickerTime = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  time += 0.005;
+  flickerTime += 0.016;
+
+  const posArray = posAttr.array;
+  for (let i = 0; i < particleCount; i++) {
+    const i3 = i * 3;
+    posArray[i3] += velocities[i3] + Math.sin(time * 0.5 + phases[i]) * 0.0003;
+    posArray[i3 + 1] += velocities[i3 + 1] + Math.sin(time * 0.3 + phases[i] * 1.5) * 0.0002;
+    posArray[i3 + 2] += velocities[i3 + 2] + Math.sin(time * 0.4 + phases[i] * 0.7) * 0.0002;
+    if (posArray[i3] > 3) posArray[i3] = -3;
+    if (posArray[i3] < -3) posArray[i3] = 3;
+    if (posArray[i3 + 1] > 2.5) posArray[i3 + 1] = 0.1;
+    if (posArray[i3 + 1] < 0.05) posArray[i3 + 1] = 2.5;
+    if (posArray[i3 + 2] > 0.5) posArray[i3 + 2] = -9.5;
+    if (posArray[i3 + 2] < -9.5) posArray[i3 + 2] = 0.5;
+  }
+  posAttr.needsUpdate = true;
+
+  for (let i = 0; i < glowCount; i++) {
+    const i3 = i * 3;
+    const a = time * 0.4 + i * 0.01;
+    const r = 0.15 + (i % 10) * 0.08;
+    glowArray[i3] = 0.25 + Math.cos(a) * r;
+    glowArray[i3 + 1] = 0.45 + Math.sin(time * 0.6 + i * 0.02) * 0.15 + Math.sin(a * 0.7) * 0.05;
+    glowArray[i3 + 2] = -1.65 + Math.sin(a) * r * 0.6;
+  }
+  glowPosAttr.needsUpdate = true;
+
+  const flicker = 1 + Math.sin(flickerTime * 3.7) * 0.02 + Math.sin(flickerTime * 7.1) * 0.01;
+  lampLight.intensity = 6 * flicker;
+  lampLight2.intensity = 2 * flicker;
+
+  controls.update();
+  composer.render();
+}
+
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
